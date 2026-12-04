@@ -1,0 +1,38 @@
+# Build output / IDE
+build/
+.gradle/
+.kotlin/
+.idea/
+*.iml
+local.properties
+
+# Signing material - never commit
+keys/
+keystore.properties
+
+# Release APK goes to GitHub Release assets, not git.
+# But the bundled manager APKs under assets are required for building.
+*.apk
+!app/src/main/assets/managers/*.apk
+
+# Removed remote-update feature
+_remote/
+_remote_keys/
+
+# Scratch / JVM crash logs
+_scratch_*
+hs_err_pid*.log
+replay_pid*.log
+*.hprof
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Internal audit / stage documents (not part of the public repo)
+AUDIT_*.md
+MANAGER_REPAIR_TEST.md
+NEWKERNEL_AUDIT.md
+PHASE2_STATUS.md
+PUBLISH_GITHUB.md
+GITHUB_FILE_LIST.txt
