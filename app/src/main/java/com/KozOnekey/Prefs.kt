@@ -148,12 +148,12 @@ class Prefs(context: Context) {
     }
 
     // ---------------------------------------------------------------- 主题
-    /** 0 = 跟随系统 / 1 = 浅色 / 2 = 深色（默认） */
+    /** 0 = 跟随系统（默认） / 1 = 浅色 / 2 = 深色 */
     var themeMode: Int
         get() {
             raw("theme_mode")?.toIntOrNull()?.let { return it }
             raw("dark")?.toBooleanStrictOrNull()?.let { return if (it) 2 else 1 }
-            return 2
+            return 0
         }
         set(v) = put("theme_mode", v.toString())
 
@@ -224,6 +224,22 @@ class Prefs(context: Context) {
     var liveActivityEnabled: Boolean
         get() = getBooleanOr("live_activity_enabled", true)
         set(v) = put("live_activity_enabled", v.toString())
+
+    // ---------------------------------------------------------------- 更新检查
+    /** 启动时自动检查 GitHub / 镜像上的新版本（只读 Release 信息） */
+    var updateCheckEnabled: Boolean
+        get() = getBooleanOr("update_check_enabled", true)
+        set(v) = put("update_check_enabled", v.toString())
+
+    /** 上次检查更新时间（ms），用于给启动检查限频 */
+    var lastUpdateCheckAt: Long
+        get() = getLongOr("last_update_check_at", 0L)
+        set(v) = put("last_update_check_at", v.toString())
+
+    /** 用户点过「不再提醒」的版本 tag；只跳过这一个版本的启动提醒 */
+    var skippedUpdateTag: String?
+        get() = getNullableStringOr("skipped_update_tag", null)
+        set(v) = put("skipped_update_tag", v ?: NULL_SENTINEL)
 
     // ---------------------------------------------------------------- 提权
     /** 选中的 Root 管理器（RootManager.id；默认官方 KernelSU，随包唯一内置安装包） */

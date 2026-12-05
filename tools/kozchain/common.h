@@ -15,7 +15,7 @@
 /* Target: OPPO PMX110 / ColorOS 17.0.2.301 / 6.18.21 g5489049 */
 /* build.sh injects the tag; the fallback only exists for a bare make. */
 #ifndef KOZ_BUILD
-#define KOZ_BUILD "d72"
+#define KOZ_BUILD "d75"
 #endif
 #define KOZ_TARGET_RELEASE "6.18.21-android17-5-g5489049a8442-ab16881216-4k"
 

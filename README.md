@@ -26,7 +26,7 @@ BTF 固化，错位写内核会直接 panic，所以宁可拒绝也不冒险。
 
 ## 版本
 
-`0.1.5d75`（versionCode **80**），包名 `com.koz301`。
+`0.1.5d76`（versionCode **81**），包名 `com.koz301`。
 
 ## 功能
 
@@ -36,11 +36,11 @@ BTF 固化，错位写内核会直接 panic，所以宁可拒绝也不冒险。
   - 实际使用哪个由链路在设备上探测（日志会写 `[!] manager X not usable; using Y`）
 - Shell 通道：Shizuku / Stellar / 内置无线调试（自带 ADB 配对，可开机自动提权）
 - 日志页：本地运行记录、复制、导出诊断（诊断包会带内核 BTF，方便适配新内核）
-- **无**联网上传/下载功能
+- 联网只用于检查更新：只读 GitHub Release 信息，不收集/上传任何数据；下载交给浏览器完成
 
 ## 安装
 
-1. 从 Release 下载 `KozRoot301-v0.1.5d72.apk`，用 `SHA256SUMS.txt` 校验
+1. 从 Release 下载 `KozRoot301-v0.1.5d76.apk`，用 `SHA256SUMS.txt` 校验
 2. 直接安装（同签名可覆盖升级）
 3. 打开应用 →「提权」页 → 连上 Shell 通道 →「开始提权」
 

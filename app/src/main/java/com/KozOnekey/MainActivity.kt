@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.KozOnekey.components.LiquidGlassBottomBar
 import com.KozOnekey.components.LiquidGlassStatusBar
 import com.KozOnekey.components.OpenSourceCreditsDialog
+import com.KozOnekey.components.UpdateDialog
 import com.KozOnekey.components.WallpaperAdjustDialog
 import com.KozOnekey.effects.AmbientFluidBackground
 import com.KozOnekey.effects.ProvideDeviceTilt
@@ -302,6 +303,45 @@ class MainActivity : ComponentActivity() {
                     rootState.clearUiMessage()
                 }
             }
+
+            // ---------- 更新检查（GitHub + 镜像多源） ----------
+            var isUpdateDialogOpen by remember { mutableStateOf(false) }
+            var updateChecking by remember { mutableStateOf(false) }
+            var updateResult by remember { mutableStateOf<UpdateChecker.Result?>(null) }
+
+            fun runUpdateCheck(manual: Boolean) {
+                if (updateChecking) return
+                updateChecking = true
+                updateResult = null
+                if (manual) isUpdateDialogOpen = true
+                val p = prefs
+                UpdateChecker.check(appContext) { res ->
+                    updateChecking = false
+                    updateResult = res
+                    p.lastUpdateCheckAt = System.currentTimeMillis()
+                    val rel = res.release
+                    val fresh = res.ok && rel != null &&
+                        UpdateChecker.isNewer(rel.tag, BuildConfig.VERSION_NAME)
+                    val skipped = rel != null && rel.tag == p.skippedUpdateTag
+                    // 手动检查一定显示结果；启动检查只在新版本、且用户没点过“不再提醒”时弹窗
+                    if (manual || (fresh && !skipped)) {
+                        isUpdateDialogOpen = true
+                    }
+                }
+            }
+
+            LaunchedEffect(Unit) {
+                val p = Prefs(appContext)
+                if (!p.updateCheckEnabled) return@LaunchedEffect
+                val interval = 12L * 60 * 60 * 1000
+                if (System.currentTimeMillis() - p.lastUpdateCheckAt < interval) return@LaunchedEffect
+                delay(1500)
+                runUpdateCheck(manual = false)
+            }
+            val updateDownloadOpenedMsg = stringResource(R.string.update_download_opened)
+            val updateDownloadFailedMsg = stringResource(R.string.update_download_failed)
+            val updateSkipDoneMsg = stringResource(R.string.update_skip_done)
+
             // 系统与应用主题状态
             val systemDark = isSystemInDarkTheme()
             // 默认深色；用户可切换浅色或跟随系统
@@ -391,7 +431,7 @@ class MainActivity : ComponentActivity() {
             var isWallpaperStudioOpen by remember { mutableStateOf(false) }
 
             val appAeroBlurRadius by animateFloatAsState(
-                targetValue = if (isCreditsDialogOpen || isWallpaperStudioOpen || selectedLogRecord != null || showClearRecordsConfirm || showBridgeSelectDialog || rootState.residueDialogVisible || rootState.showSoftRebootDialog || rootState.managerUpdateDialogVisible || rootState.managerDowngradeDialogVisible || rootState.versionPickerManager != null || rootState.pairingNotifDialogVisible || rootState.deletePairingDialogVisible) 36f else 0f,
+                targetValue = if (isCreditsDialogOpen || isWallpaperStudioOpen || isUpdateDialogOpen || selectedLogRecord != null || showClearRecordsConfirm || showBridgeSelectDialog || rootState.residueDialogVisible || rootState.showSoftRebootDialog || rootState.managerUpdateDialogVisible || rootState.managerDowngradeDialogVisible || rootState.versionPickerManager != null || rootState.pairingNotifDialogVisible || rootState.deletePairingDialogVisible) 36f else 0f,
                 animationSpec = spring(
                     stiffness = Spring.StiffnessMediumLow,
                     dampingRatio = Spring.DampingRatioNoBouncy
@@ -690,6 +730,7 @@ class MainActivity : ComponentActivity() {
                                         isPredictiveBackEnabled = isPredictiveBackEnabled,
                                         onPredictiveBackToggle = { isPredictiveBackEnabled = it },
                                         onOpenCreditsDialog = { isCreditsDialogOpen = true },
+                                        onCheckUpdate = { runUpdateCheck(manual = true) },
                                         isCurrentPage = (pagerState.currentPage == 3),
                                         isWallpaperStudioOpen = isWallpaperStudioOpen,
                                         onOpenWallpaperStudio = { isWallpaperStudioOpen = true }
@@ -781,6 +822,30 @@ class MainActivity : ComponentActivity() {
                                 wallpaperConfig = WallpaperConfig()
                                 backgroundMode = BackgroundMode.LIQUID_GLASS
                             }
+                        )
+
+                        // ---- 更新检查弹窗（同款玻璃窗口：预测性返回 + backdrop 虚化 + 弹簧动画） ----
+                        UpdateDialog(
+                            visible = isUpdateDialogOpen,
+                            isDark = isDark,
+                            checking = updateChecking,
+                            result = updateResult,
+                            currentVersion = BuildConfig.VERSION_NAME,
+                            onDismiss = { isUpdateDialogOpen = false },
+                            onDownload = { rel ->
+                                if (UpdateChecker.openDownload(appContext, rel)) {
+                                    showBanner(updateDownloadOpenedMsg)
+                                } else {
+                                    showBanner(updateDownloadFailedMsg)
+                                }
+                            },
+                            onSkipRemind = { rel ->
+                                prefs.skippedUpdateTag = rel.tag
+                                isUpdateDialogOpen = false
+                                showBanner(updateSkipDoneMsg)
+                            },
+                            onRetry = { runUpdateCheck(manual = true) },
+                            backdrop = contentBackdrop
                         )
 
                         // ---- 版本选择（与开源致谢/日志详情同款居中玻璃弹窗 + backdrop 虚化） ----

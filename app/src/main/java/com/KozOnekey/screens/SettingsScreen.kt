@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.TrackChanges
@@ -126,6 +127,7 @@ fun SettingsScreen(
     isPredictiveBackEnabled: Boolean = true,
     onPredictiveBackToggle: (Boolean) -> Unit = {},
     onOpenCreditsDialog: () -> Unit = {},
+    onCheckUpdate: () -> Unit = {},
     isCurrentPage: Boolean = true,
     isWallpaperStudioOpen: Boolean = false,
     onOpenWallpaperStudio: () -> Unit = {},
@@ -366,9 +368,9 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(26.dp))
 
-                    // 2. 提权与模块配置
+                    // 2. 更新检查（GitHub + 镜像多源；从「关于」区前移）
                     Text(
-                        text = stringResource(R.string.settings_cat_root),
+                        text = stringResource(R.string.settings_cat_update),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isDark) Color(0xFF93C5FD) else Color(0xFF2563EB),
@@ -381,30 +383,55 @@ fun SettingsScreen(
                             .liquidGlass(
                                 shape = RoundedCornerShape(22.dp),
                                 tintColor = if (isDark) Color(0x351E293B) else Color(0x40FFFFFF),
-                                borderWidth = 0.dp,
+                                borderWidth = 1.2.dp,
                                 elevation = 4.dp,
                                 isDark = isDark
                             )
+                            .clickable {
+                                haptic.perform(HapticType.CLICK)
+                                onCheckUpdate()
+                            }
                             .padding(horizontal = 18.dp, vertical = 14.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "提权链路",
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
-                            )
-                            Text(
-                                text = "CVE-2026-99491 real_cred",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isDark) Color(0xFF93C5FD) else Color(0xFF2563EB)
-                            )
-                            Text(
-                                text = "随包 exp 完成 uid=0 凭据伪造后，交给所选管理器自带的 libksud.so 以 late-load 加载其内置的 6.18 内核模块。不再随包分发旧 ko / ksud / 收尾脚本，也不需要离线符号表。",
-                                fontSize = 11.5.sp,
-                                lineHeight = 17.sp,
-                                color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(Color(0xFF38BDF8), Color(0xFF2563EB))
+                                        )
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = stringResource(R.string.settings_check_update),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_check_update),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_check_update_sub),
+                                    fontSize = 11.5.sp,
+                                    color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = if (isDark) Color(0xFF64748B) else Color(0xFF94A3B8),
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -661,6 +688,51 @@ fun SettingsScreen(
                             )
                         }
                     }
+
+                    // 提权与模块（原顶部栏目，移到「关于」区，与检查更新对调）
+                    Text(
+                        text = stringResource(R.string.settings_cat_root),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isDark) Color(0xFF93C5FD) else Color(0xFF2563EB),
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .liquidGlass(
+                                shape = RoundedCornerShape(22.dp),
+                                tintColor = if (isDark) Color(0x351E293B) else Color(0x40FFFFFF),
+                                borderWidth = 0.dp,
+                                elevation = 4.dp,
+                                isDark = isDark
+                            )
+                            .padding(horizontal = 18.dp, vertical = 14.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "提权链路",
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+                            )
+                            Text(
+                                text = "CVE-2026-99491 real_cred",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDark) Color(0xFF93C5FD) else Color(0xFF2563EB)
+                            )
+                            Text(
+                                text = "随包 exp 完成 uid=0 凭据伪造后，交给所选管理器自带的 libksud.so 以 late-load 加载其内置的 6.18 内核模块。不再随包分发旧 ko / ksud / 收尾脚本，也不需要离线符号表。",
+                                fontSize = 11.5.sp,
+                                lineHeight = 17.sp,
+                                color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Box(
                         modifier = Modifier

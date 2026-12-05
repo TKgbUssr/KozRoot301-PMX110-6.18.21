@@ -184,20 +184,76 @@ static int koz_prep(const char *want, char *kmi, size_t kmi_cap, char *pkg,
     return 0;
 }
 
+/* Log the last `want` lines of a text file with a prefix.  Used for the
+ * manager's own ksud output; only the tail is kept and each line is
+ * clipped by the fixed buffer, which is all we need for diagnosis. */
+static void koz_log_file_tail(const char *path, const char *prefix, int want) {
+    char buf[4096];
+    int fd = open(path, O_RDONLY);
+    ssize_t n;
+    char *p, *line;
+    int seen = 0;
+
+    if (fd < 0)
+        return;
+    n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n <= 0)
+        return;
+    buf[n] = 0;
+
+    for (p = buf + n - 1; p >= buf; p--) {
+        if (*p == '\n' && ++seen > want) {
+            p++;
+            break;
+        }
+    }
+    if (p < buf)
+        p = buf;
+
+    for (line = p;;) {
+        char *nl = strchr(line, '\n');
+        size_t l;
+
+        if (nl)
+            *nl = 0;
+        l = strlen(line);
+        if (l > 0 && strcmp(line, "\r"))
+            KOZ_LOG("%s%s", prefix, line);
+        if (!nl)
+            break;
+        line = nl + 1;
+        if (line >= buf + n)
+            break;
+    }
+}
+
 /* Fork one `<libksud> late-load …` attempt and wait for it.  A ksud that
  * rejects a flag can exit non-zero; one that hangs on a manager mismatch
- * is killed so the caller can try the next form. */
+ * is killed so the caller can try the next form.  The child's stdout and
+ * stderr are captured and the tail is written to our log: the manager's
+ * own error text ("unknown flag", "KMI mismatch", "verification failed")
+ * is the only way to tell the forks apart when the load fails. */
 static int koz_ksu_run(const char *lib, const char *kmi, const char *pkg,
                        int allow_shell, int wait_ms) {
     pid_t p = fork();
     int st = 0, waited = 0;
+    static const char out_path[] = "/data/local/tmp/ksudlast.log";
 
     if (p < 0)
         return -1;
     if (p == 0) {
         char *av[10];
         int n = 0;
+        int ofd;
 
+        ofd = open(out_path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+        if (ofd >= 0) {
+            (void)dup2(ofd, 1);
+            (void)dup2(ofd, 2);
+            if (ofd > 2)
+                close(ofd);
+        }
         av[n++] = (char *)lib;
         av[n++] = (char *)"late-load";
         av[n++] = (char *)"--kmi";
@@ -216,6 +272,7 @@ static int koz_ksu_run(const char *lib, const char *kmi, const char *pkg,
                     allow_shell ? '+' : '-',
                     allow_shell ? " --allow-shell" : "",
                     WIFEXITED(st) ? WEXITSTATUS(st) : -1);
+            koz_log_file_tail(out_path, "[ksu] ", 8);
             return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
         }
         usleep(50000);
@@ -224,6 +281,7 @@ static int koz_ksu_run(const char *lib, const char *kmi, const char *pkg,
     kill(p, SIGKILL);
     (void)waitpid(p, &st, 0);
     KOZ_LOG("[-] late-load hung (%d ms), killed", wait_ms);
+    koz_log_file_tail(out_path, "[ksu] ", 8);
     return -1;
 }
 

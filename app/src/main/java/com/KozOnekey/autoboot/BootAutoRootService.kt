@@ -402,9 +402,18 @@ class BootAutoRootService : Service() {
                 stayAliveForSoftRebootWindow = true
                 handleRootSuccess(mgr, ver, rootSeconds)
             } else {
-                Shell.setForceBuiltInSession(false)
-                postFailureNotification(loc(R.string.autoboot_fail_root_fmt, rootSeconds), retryable = true)
-                stopSelfAndKillAfterFlush(1600L)
+                // 引擎可能因为通道没回传结束标记而报失败，但载荷其实已经跑完。
+                // 判定失败前用独立探针复核一次，不给已经 root 的机器贴“提权失败”。
+                val liveProbe = runCatching { Shell.probeRoot(false) }.getOrNull()
+                if (liveProbe != null && !liveProbe.channelError && liveProbe.hasLiveMarker()) {
+                    Log.w(TAG, "Engine reported failure but root is live; reporting success.")
+                    stayAliveForSoftRebootWindow = true
+                    handleRootSuccess(mgr, ver, rootSeconds)
+                } else {
+                    Shell.setForceBuiltInSession(false)
+                    postFailureNotification(loc(R.string.autoboot_fail_root_fmt, rootSeconds), retryable = true)
+                    stopSelfAndKillAfterFlush(1600L)
+                }
             }
         } catch (t: Throwable) {
             Log.e(TAG, "BootAutoRootService error", t)

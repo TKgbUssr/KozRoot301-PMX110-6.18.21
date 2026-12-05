@@ -1233,6 +1233,9 @@ class RootState(context: Context) {
         if (RunStore.recoverInterrupted(ctx) > 0) {
             recordsVersion = 1
         }
+        // 上次运行被划掉/进程被杀时，手动流体云会永远停在“处理中”。新进程
+        // 启动时没有在跑就先清掉，避免通知栏留一条永远不结束的胶囊。
+        if (!running) LiveCloudNotifier.cancelManualRootLive(ctx)
     }
 
     // 显式标注类型：监听器回调里要读 engine.managerPkg / engine.managerVersion
@@ -1411,6 +1414,14 @@ class RootState(context: Context) {
                     startingManager.getTitleForVersion(mgrVer),
                     seconds
                 )
+                if (ok && !com.KozOnekey.autoboot.BootAutoRootService.isActive()) {
+                    // 手动补跑成功：清掉上一次开机自动提权留下的“失败”胶囊，
+                    // 否则真实成功与通知栏状态会一直矛盾。
+                    runCatching {
+                        ctx.getSystemService(android.app.NotificationManager::class.java)
+                            ?.cancel(com.KozOnekey.autoboot.BootAutoRootService.NOTIFICATION_ID)
+                    }
+                }
             }
         }
     })

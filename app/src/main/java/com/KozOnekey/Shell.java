@@ -579,6 +579,18 @@ public final class Shell {
 
     /** Execute one shell command with a hard timeout in seconds. */
     public static String execTimeout(String cmd, int timeoutSec) {
+        return execTimeout(cmd, timeoutSec, null);
+    }
+
+    /**
+     * Execute one shell command with a hard timeout.  When [doneMarker] shows up
+     * in the combined output the command counts as finished even if the remote
+     * stream stays open.  A payload can leave a background child holding an
+     * inherited stdio fd; before this, the reader waited for EOF, so the UI sat
+     * on the kernel stage while the root had already landed.
+     */
+    public static String execTimeout(String cmd, int timeoutSec, String doneMarker) {
+        final String marker = doneMarker == null || doneMarker.isEmpty() ? null : doneMarker;
         String[] argv = new String[]{"sh", "-c", cmd};
         String[] envp = new String[]{
                 "PATH=/data/local/tmp:/sbin:/system/sbin:/system/bin:/system/xbin:/system_ext/bin"
@@ -623,11 +635,48 @@ public final class Shell {
         re.start();
 
         try {
-            boolean done = p.waitForTimeout(timeoutSec, java.util.concurrent.TimeUnit.SECONDS);
-            if (!done) {
-                try { p.destroy(); } catch (Throwable ignored) { }
-                synchronized (out) {
-                    out.append("\n<TIMEOUT after ").append(timeoutSec).append("s>");
+            if (marker == null) {
+                boolean done = p.waitForTimeout(timeoutSec, java.util.concurrent.TimeUnit.SECONDS);
+                if (!done) {
+                    try { p.destroy(); } catch (Throwable ignored) { }
+                    synchronized (out) {
+                        out.append("\n<TIMEOUT after ").append(timeoutSec).append("s>");
+                    }
+                }
+            } else {
+                long deadline = System.currentTimeMillis() + (long) timeoutSec * 1000L;
+                boolean sawMarker = false;
+                boolean done = false;
+                while (true) {
+                    long left = deadline - System.currentTimeMillis();
+                    if (left <= 0L) break;
+                    boolean hit;
+                    synchronized (out) {
+                        hit = out.indexOf(marker) >= 0;
+                    }
+                    if (hit) {
+                        done = true;
+                        sawMarker = true;
+                        break;
+                    }
+                    if (p.waitForTimeout(Math.min(left, 250L),
+                            java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                        done = true;
+                        break;
+                    }
+                }
+                if (sawMarker) {
+                    // The marker normally arrives just before the stream closes;
+                    // give it a moment so a healthy run releases its ADB session,
+                    // and cut it when an inherited fd keeps it open.
+                    if (!p.waitForTimeout(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                        try { p.destroy(); } catch (Throwable ignored) { }
+                    }
+                } else if (!done) {
+                    try { p.destroy(); } catch (Throwable ignored) { }
+                    synchronized (out) {
+                        out.append("\n<TIMEOUT after ").append(timeoutSec).append("s>");
+                    }
                 }
             }
         } catch (Throwable t) {

@@ -223,9 +223,14 @@ static const char *koz_ksu_packages[] = {
 
 int koz_ksu_detect(const char *want, char *pkg, size_t pcap, char *lib,
                    size_t lcap) {
-    if (want && *want && koz_ksu_locate(want, lib, lcap) == 0) {
-        snprintf(pkg, pcap, "%s", want);
-        return 0;
+    if (want && *want) {
+        if (koz_ksu_locate(want, lib, lcap) == 0) {
+            snprintf(pkg, pcap, "%s", want);
+            return 0;
+        }
+        /* 选中的管理器没找到可用的 libksud：一定要说清楚，否则会静默降级到
+         * 其它已安装的管理器，用户看到的是"我选了 A 结果注册的是 B"。 */
+        KOZ_LOG("[-] want %s: no usable libksud (pm path / libksud.so)", want);
     }
     for (unsigned i = 0; i < sizeof(koz_ksu_packages) / sizeof(koz_ksu_packages[0]);
          i++) {
@@ -234,6 +239,8 @@ int koz_ksu_detect(const char *want, char *pkg, size_t pcap, char *lib,
         if (want && *want && !strcmp(p, want))
             continue;
         if (koz_ksu_locate(p, lib, lcap) == 0) {
+            KOZ_LOG("[!] fallback manager %s (want %s)", p,
+                    want && *want ? want : "?");
             snprintf(pkg, pcap, "%s", p);
             return 0;
         }

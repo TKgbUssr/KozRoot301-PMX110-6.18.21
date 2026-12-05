@@ -273,7 +273,10 @@ public final class RootEngine {
         Shell.execTimeout("rm -f /data/local/tmp/cve99491/last_exp.log", 10);
         String chainCmd = "cd /data/local/tmp/cve99491 && ./kozchain chain " + Shell.shellQuote(this.managerPkg) + " > /data/local/tmp/cve99491/last_exp.log 2>&1; echo __EXIT:$?";
         this.log("\u8fd0\u884c\u63a2\u9488 ...\uff08\u5931\u8d25\u540e\u5fc5\u987b\u91cd\u542f\u624d\u80fd\u518d\u8bd5\uff09");
-        String chainRaw = Shell.execTimeout(chainCmd, 300);
+        /* The exit marker is the completion signal, not the stream EOF: the
+         * payload parks a child on purpose (its devices must stay alive), and a
+         * held-open transport must never leave the UI on this stage. */
+        String chainRaw = Shell.execTimeout(chainCmd, 300, "__EXIT:");
         String chainOut = Shell.execTimeout("cat /data/local/tmp/cve99491/last_exp.log 2>/dev/null", 30);
         if (!chainOut.trim().isEmpty()) {
             this.logBlock(chainOut);
@@ -282,9 +285,20 @@ public final class RootEngine {
         }
         int chainRc = RootEngine.parseExit(chainRaw);
         if (chainRc != 0) {
-            this.failStage(2);
-            this.log("\u2717 \u63d0\u6743\u94fe\u9000\u51fa\u7801 " + chainRc + "\uff080=\u6210\u529f\uff09");
-            return false;
+            /* Never call a good boot red on the exit code alone: the transport
+             * can lose it while the root is already live.  The two probes are
+             * independent of the payload's own report. */
+            String liveName = this.waitModuleLiveName(12000L);
+            boolean suOk = liveName.isEmpty() && this.waitSu(10000L);
+            if (!liveName.isEmpty() || suOk) {
+                this.log("\u26a0 \u94fe\u8def\u9000\u51fa\u7801 " + chainRc + "\uff0c\u4f46 root \u5df2\u751f\u6548\uff1a"
+                        + (liveName.isEmpty() ? "su=uid0" : liveName + " \u6a21\u5757\u5df2\u52a0\u8f7d"));
+                this.log("  \u6309\u6210\u529f\u7ee7\u7eed\u6536\u5c3e\uff1b\u672c\u6b21 SELinux / \u6536\u5c3e\u6b65\u9aa4\u53ef\u80fd\u672a\u5b8c\u6574\u6267\u884c");
+            } else {
+                this.failStage(2);
+                this.log("\u2717 \u63d0\u6743\u94fe\u9000\u51fa\u7801 " + chainRc + "\uff080=\u6210\u529f\uff09");
+                return false;
+            }
         }
         this.endStage(2);
         this.log("\u2713 \u63d0\u6743\u94fe\u5b8c\u6210");

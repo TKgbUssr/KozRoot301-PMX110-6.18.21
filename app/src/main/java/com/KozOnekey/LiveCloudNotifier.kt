@@ -574,6 +574,17 @@ object LiveCloudNotifier {
         }
     }
 
+    /** Clears a manual-run capsule that outlived its run (the process was
+     *  swiped away mid-stage), so the next launch does not show a stale
+     *  "处理中" capsule that never finishes. */
+    fun cancelManualRootLive(context: Context) {
+        cancelScheduledDismiss(NOTIF_MANUAL_ROOT_ID)
+        runCatching {
+            context.getSystemService(NotificationManager::class.java)
+                ?.cancel(NOTIF_MANUAL_ROOT_ID)
+        }
+    }
+
     fun postPreviewCapsule(context: Context): Boolean {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
         val nm = context.getSystemService(NotificationManager::class.java) ?: return false
