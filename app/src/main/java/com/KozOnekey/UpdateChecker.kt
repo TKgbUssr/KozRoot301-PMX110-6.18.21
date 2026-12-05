@@ -52,6 +52,16 @@ object UpdateChecker {
 
     data class Result(val ok: Boolean, val release: Release?, val error: String?)
 
+    /** 测速胜出的下载地址；[speedKbps] 为短样本估算值。 */
+    data class Fastest(
+        val url: String,
+        val label: String,
+        val speedKbps: Double,
+        val ttfbMs: Long
+    )
+
+    private data class Candidate(val url: String, val label: String)
+
     private data class Source(
         val label: String,
         val url: String,
@@ -157,6 +167,134 @@ object UpdateChecker {
             }
         }
         return false
+    }
+
+    /** 测速并挑最快的下载地址；回调在主线程，全部失败时给 null。 */
+    fun pickFastest(release: Release, callback: (Fastest?) -> Unit) {
+        val main = Handler(Looper.getMainLooper())
+        val candidates = downloadCandidates(release)
+        if (candidates.isEmpty()) {
+            main.post { callback(null) }
+            return
+        }
+        val found = java.util.Collections.synchronizedList(ArrayList<Fastest>())
+        val done = CountDownLatch(candidates.size)
+        val pool = Executors.newFixedThreadPool(candidates.size)
+        for (c in candidates) {
+            pool.execute {
+                try {
+                    probe(c)?.let { found.add(it) }
+                } catch (_: Throwable) {
+                } finally {
+                    done.countDown()
+                }
+            }
+        }
+        Thread {
+            try {
+                done.await(12, TimeUnit.SECONDS)
+            } catch (_: InterruptedException) {
+            }
+            pool.shutdownNow()
+            val best = found.maxByOrNull { score(it) }
+            main.post { callback(best) }
+        }.apply {
+            isDaemon = true
+            name = "koz-update-speed"
+            start()
+        }
+    }
+
+    /** “来源 + 速度”，用于弹窗与提示。 */
+    fun describe(fast: Fastest): String {
+        val speed = if (fast.speedKbps >= 100) {
+            String.format(java.util.Locale.US, "%.1f MB/s", fast.speedKbps / 1024.0)
+        } else {
+            String.format(java.util.Locale.US, "%.0f KB/s", fast.speedKbps)
+        }
+        return if (fast.speedKbps > 0) "${fast.label}（$speed）" else fast.label
+    }
+
+    /** 打开指定地址；成功返回 true。 */
+    fun openUrl(context: Context, url: String): Boolean = try {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        true
+    } catch (t: Throwable) {
+        Log.w(TAG, "open $url failed: ${t.message}")
+        false
+    }
+
+    private fun downloadCandidates(release: Release): List<Candidate> {
+        val out = LinkedHashMap<String, String>()
+
+        if (release.apkUrl.isNotEmpty())
+            out[release.apkUrl] = labelFor(release.apkUrl)
+        if (release.apkGithubUrl.isNotEmpty()) {
+            out.putIfAbsent(release.apkGithubUrl, "GitHub")
+            for (prefix in MIRRORS) {
+                out.putIfAbsent(
+                    prefix + release.apkGithubUrl,
+                    "镜像 · " + prefix.substringAfter("//").substringBefore("/")
+                )
+            }
+        }
+        return out.map { Candidate(it.key, it.value) }
+    }
+
+    private fun labelFor(url: String): String {
+        for (prefix in MIRRORS) {
+            if (url.startsWith(prefix))
+                return "镜像 · " + prefix.substringAfter("//").substringBefore("/")
+        }
+        return "GitHub"
+    }
+
+    private fun score(fast: Fastest): Double =
+        if (fast.speedKbps > 1.0) fast.speedKbps else 1.0
+
+    private fun probe(c: Candidate): Fastest? {
+        var conn: HttpURLConnection? = null
+
+        try {
+            conn = (URL(c.url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 4_000
+                readTimeout = 6_000
+                instanceFollowRedirects = true
+                requestMethod = "GET"
+                setRequestProperty("Range", "bytes=0-98303")
+                setRequestProperty("User-Agent", "KozRoot301/${BuildConfig.VERSION_NAME}")
+                setRequestProperty("Accept", "*/*")
+            }
+            val t0 = System.nanoTime()
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                Log.d(TAG, "speed ${c.label}: HTTP $code")
+                return null
+            }
+            val ttfb = (System.nanoTime() - t0) / 1_000_000L
+            val input = conn.inputStream
+            val buf = ByteArray(16 * 1024)
+            var total = 0L
+            val t1 = System.nanoTime()
+            while (total < 96L * 1024L) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                total += n
+            }
+            val elapsed = (System.nanoTime() - t1) / 1_000_000.0
+            if (total <= 0) return null
+            val speed = if (elapsed > 20) total / 1024.0 / (elapsed / 1000.0) else total / 1024.0
+            Log.d(TAG, "speed ${c.label}: $total B in ${elapsed.toLong()} ms -> $speed KB/s")
+            return Fastest(c.url, c.label, speed, ttfb)
+        } catch (t: Throwable) {
+            Log.d(TAG, "speed ${c.label} failed: ${t.message}")
+            return null
+        } finally {
+            runCatching { conn?.disconnect() }
+        }
     }
 
     private fun fetch(source: Source): Release? {

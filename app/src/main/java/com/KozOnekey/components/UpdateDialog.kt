@@ -48,11 +48,20 @@ fun UpdateDialog(
     onDownload: (UpdateChecker.Release) -> Unit,
     onSkipRemind: (UpdateChecker.Release) -> Unit,
     onRetry: () -> Unit,
+    downloadSource: String? = null,
+    downloadProbing: Boolean = false,
     backdrop: Backdrop? = null
 ) {
     val release = result?.release
     val hasNew = release != null && (result?.ok == true) &&
         UpdateChecker.isNewer(release.tag, currentVersion)
+
+    val downloadLine = when {
+        downloadProbing -> stringResource(R.string.update_download_probing)
+        !downloadSource.isNullOrBlank() ->
+            stringResource(R.string.update_download_source_fmt, downloadSource)
+        else -> null
+    }
 
     val title: String
     val subtitle: String
@@ -132,6 +141,14 @@ fun UpdateDialog(
                     fontSize = 10.5.sp,
                     color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
                 )
+                if (downloadLine != null) {
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = downloadLine,
+                        fontSize = 10.5.sp,
+                        color = if (isDark) Color(0xFF93C5FD) else Color(0xFF2563EB)
+                    )
+                }
                 if (release.notes.isNotBlank()) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(

@@ -385,6 +385,10 @@
     <string name="update_title_error">检查更新失败</string>
     <string name="update_current_fmt">当前 %1$s</string>
     <string name="update_source_fmt">检查源：%1$s</string>
+    <string name="update_download_source_fmt">下载源：%1$s</string>
+    <string name="update_download_probing">下载源：测速中…</string>
+    <string name="update_banner_probing">正在测速，选最快的下载源…</string>
+    <string name="update_banner_opened_fmt">已打开下载（%1$s）</string>
     <string name="update_checking_body">正在检查更新…</string>
     <string name="update_new_body_fmt">%1$s 已发布，下载后覆盖安装即可，不影响当前已取得的临时 Root。</string>
     <string name="update_latest_body_fmt">当前版本 %1$s 已是最新。</string>

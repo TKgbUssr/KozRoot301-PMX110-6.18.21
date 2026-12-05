@@ -308,11 +308,46 @@ class MainActivity : ComponentActivity() {
             var isUpdateDialogOpen by remember { mutableStateOf(false) }
             var updateChecking by remember { mutableStateOf(false) }
             var updateResult by remember { mutableStateOf<UpdateChecker.Result?>(null) }
+            var updateFastest by remember { mutableStateOf<UpdateChecker.Fastest?>(null) }
+            var updateProbing by remember { mutableStateOf(false) }
+            var updatePendingOpen by remember { mutableStateOf(false) }
+            val updateDownloadOpenedMsg = stringResource(R.string.update_download_opened)
+            val updateDownloadFailedMsg = stringResource(R.string.update_download_failed)
+            val updateSkipDoneMsg = stringResource(R.string.update_skip_done)
+            val updateProbingMsg = stringResource(R.string.update_banner_probing)
+            val updateOpenedFmt = stringResource(R.string.update_banner_opened_fmt)
+
+            // 用测速胜出的源打开下载；测速全失败时退回原来的候选列表。
+            fun openFastest(rel: UpdateChecker.Release, fast: UpdateChecker.Fastest?) {
+                updatePendingOpen = false
+                if (fast != null && UpdateChecker.openUrl(appContext, fast.url)) {
+                    showBanner(String.format(updateOpenedFmt, UpdateChecker.describe(fast)))
+                } else if (UpdateChecker.openDownload(appContext, rel)) {
+                    showBanner(updateDownloadOpenedMsg)
+                } else {
+                    showBanner(updateDownloadFailedMsg)
+                }
+            }
+
+            // GitHub 直连与各镜像并发测速（各取 96 KB 样本），选速度最快的。
+            fun startSpeedProbe(rel: UpdateChecker.Release, openAfter: Boolean) {
+                updatePendingOpen = openAfter
+                if (updateProbing) return
+                updateProbing = true
+                UpdateChecker.pickFastest(rel) { best ->
+                    updateProbing = false
+                    updateFastest = best
+                    if (updatePendingOpen) openFastest(rel, best)
+                }
+            }
 
             fun runUpdateCheck(manual: Boolean) {
                 if (updateChecking) return
                 updateChecking = true
                 updateResult = null
+                updateFastest = null
+                updateProbing = false
+                updatePendingOpen = false
                 if (manual) isUpdateDialogOpen = true
                 val p = prefs
                 UpdateChecker.check(appContext) { res ->
@@ -327,6 +362,10 @@ class MainActivity : ComponentActivity() {
                     if (manual || (fresh && !skipped)) {
                         isUpdateDialogOpen = true
                     }
+                    // 有新版本就先把各源速度测出来，弹窗里直接显示“下载源”
+                    if (fresh && rel != null && (manual || !skipped)) {
+                        startSpeedProbe(rel, openAfter = false)
+                    }
                 }
             }
 
@@ -338,9 +377,6 @@ class MainActivity : ComponentActivity() {
                 delay(1500)
                 runUpdateCheck(manual = false)
             }
-            val updateDownloadOpenedMsg = stringResource(R.string.update_download_opened)
-            val updateDownloadFailedMsg = stringResource(R.string.update_download_failed)
-            val updateSkipDoneMsg = stringResource(R.string.update_skip_done)
 
             // 系统与应用主题状态
             val systemDark = isSystemInDarkTheme()
@@ -833,12 +869,16 @@ class MainActivity : ComponentActivity() {
                             currentVersion = BuildConfig.VERSION_NAME,
                             onDismiss = { isUpdateDialogOpen = false },
                             onDownload = { rel ->
-                                if (UpdateChecker.openDownload(appContext, rel)) {
-                                    showBanner(updateDownloadOpenedMsg)
+                                val fast = updateFastest
+                                if (fast != null) {
+                                    openFastest(rel, fast)
                                 } else {
-                                    showBanner(updateDownloadFailedMsg)
+                                    showBanner(updateProbingMsg)
+                                    startSpeedProbe(rel, openAfter = true)
                                 }
                             },
+                            downloadSource = updateFastest?.let { UpdateChecker.describe(it) },
+                            downloadProbing = updateProbing,
                             onSkipRemind = { rel ->
                                 prefs.skippedUpdateTag = rel.tag
                                 isUpdateDialogOpen = false
