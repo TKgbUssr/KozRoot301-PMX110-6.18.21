@@ -26,7 +26,7 @@ BTF 固化，错位写内核会直接 panic，所以宁可拒绝也不冒险。
 
 ## 版本
 
-`0.1.5d77`（versionCode **82**），包名 `com.koz301`。
+`0.1.5d78`（versionCode **83**），包名 `com.koz301`。
 
 ## 功能
 
@@ -40,7 +40,7 @@ BTF 固化，错位写内核会直接 panic，所以宁可拒绝也不冒险。
 
 ## 安装
 
-1. 从 Release 下载 `KozRoot301-v0.1.5d77.apk`，用 `SHA256SUMS.txt` 校验
+1. 从 Release 下载 `KozRoot301-v0.1.5d78.apk`，用 `SHA256SUMS.txt` 校验
 2. 直接安装（同签名可覆盖升级）
 3. 打开应用 →「提权」页 → 连上 Shell 通道 →「开始提权」
 

@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Image
@@ -128,6 +129,7 @@ fun SettingsScreen(
     onPredictiveBackToggle: (Boolean) -> Unit = {},
     onOpenCreditsDialog: () -> Unit = {},
     onCheckUpdate: () -> Unit = {},
+    onOpenDonateDialog: () -> Unit = {},
     isCurrentPage: Boolean = true,
     isWallpaperStudioOpen: Boolean = false,
     onOpenWallpaperStudio: () -> Unit = {},
@@ -639,6 +641,164 @@ fun SettingsScreen(
                         }
                     }
 
+
+                    Spacer(modifier = Modifier.height(26.dp))
+
+                    // 赞赏支持（完全自愿，不放在提权流程里打断使用）
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .liquidGlass(
+                                shape = RoundedCornerShape(22.dp),
+                                tintColor = if (isDark) Color(0x351E293B) else Color(0x40FFFFFF),
+                                borderWidth = 1.2.dp,
+                                elevation = 4.dp,
+                                isDark = isDark
+                            )
+                            .clickable {
+                                haptic.perform(HapticType.CLICK)
+                                onOpenDonateDialog()
+                            }
+                            .padding(horizontal = 18.dp, vertical = 14.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(Color(0xFFF59E0B), Color(0xFFEF4444))
+                                        )
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Coffee,
+                                    contentDescription = stringResource(R.string.settings_donate),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_donate),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_donate_sub),
+                                    fontSize = 11.5.sp,
+                                    color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = if (isDark) Color(0xFF64748B) else Color(0xFF94A3B8),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(26.dp))
+
+                    // 4. 语言设置卡片 (Language Selection)
+                    Text(
+                        text = stringResource(R.string.settings_cat_language),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isDark) Color(0xFF93C5FD) else Color(0xFF2563EB),
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    )
+
+                    val languageCardShape = RoundedCornerShape(22.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .liquidGlass(
+                                shape = languageCardShape,
+                                tintColor = if (isDark) Color(0x351E293B) else Color(0x40FFFFFF),
+                                borderWidth = 0.dp,
+                                elevation = 4.dp,
+                                isDark = isDark
+                            )
+                            .padding(horizontal = 18.dp, vertical = 14.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(Color(0xFF38BDF8), Color(0xFF2563EB))
+                                            )
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Language,
+                                        contentDescription = "Language",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.settings_language),
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.settings_language_desc),
+                                        fontSize = 11.5.sp,
+                                        color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CompactOptionTile(
+                                    title = stringResource(R.string.settings_lang_system),
+                                    icon = Icons.Rounded.BrightnessAuto,
+                                    isSelected = (appLanguage == "system" || appLanguage.isEmpty()),
+                                    onClick = { onAppLanguageChange("system") },
+                                    isDark = isDark,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                CompactOptionTile(
+                                    title = stringResource(R.string.settings_lang_zh),
+                                    icon = Icons.Rounded.Translate,
+                                    isSelected = (appLanguage == "zh"),
+                                    onClick = { onAppLanguageChange("zh") },
+                                    isDark = isDark,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                CompactOptionTile(
+                                    title = stringResource(R.string.settings_lang_ko),
+                                    icon = Icons.Rounded.Translate,
+                                    isSelected = (appLanguage == "ko"),
+                                    onClick = { onAppLanguageChange("ko") },
+                                    isDark = isDark,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(26.dp))
 
                     // 3. 关于 KozRoot 与设备（保持留在外层设置界面不变）
@@ -759,100 +919,6 @@ fun SettingsScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(26.dp))
-
-                    // 4. 语言设置卡片 (Language Selection)
-                    Text(
-                        text = stringResource(R.string.settings_cat_language),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isDark) Color(0xFF93C5FD) else Color(0xFF2563EB),
-                        modifier = Modifier.padding(bottom = 10.dp)
-                    )
-
-                    val languageCardShape = RoundedCornerShape(22.dp)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .liquidGlass(
-                                shape = languageCardShape,
-                                tintColor = if (isDark) Color(0x351E293B) else Color(0x40FFFFFF),
-                                borderWidth = 0.dp,
-                                elevation = 4.dp,
-                                isDark = isDark
-                            )
-                            .padding(horizontal = 18.dp, vertical = 14.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            Brush.linearGradient(
-                                                listOf(Color(0xFF38BDF8), Color(0xFF2563EB))
-                                            )
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Language,
-                                        contentDescription = "Language",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(21.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = stringResource(R.string.settings_language),
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.settings_language_desc),
-                                        fontSize = 11.5.sp,
-                                        color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                CompactOptionTile(
-                                    title = stringResource(R.string.settings_lang_system),
-                                    icon = Icons.Rounded.BrightnessAuto,
-                                    isSelected = (appLanguage == "system" || appLanguage.isEmpty()),
-                                    onClick = { onAppLanguageChange("system") },
-                                    isDark = isDark,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                CompactOptionTile(
-                                    title = stringResource(R.string.settings_lang_zh),
-                                    icon = Icons.Rounded.Translate,
-                                    isSelected = (appLanguage == "zh"),
-                                    onClick = { onAppLanguageChange("zh") },
-                                    isDark = isDark,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                CompactOptionTile(
-                                    title = stringResource(R.string.settings_lang_ko),
-                                    icon = Icons.Rounded.Translate,
-                                    isSelected = (appLanguage == "ko"),
-                                    onClick = { onAppLanguageChange("ko") },
-                                    isDark = isDark,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                    }
 
                     Spacer(modifier = Modifier.height(140.dp))
             }

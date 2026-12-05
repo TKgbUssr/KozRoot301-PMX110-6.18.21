@@ -241,6 +241,11 @@ class Prefs(context: Context) {
         get() = getNullableStringOr("skipped_update_tag", null)
         set(v) = put("skipped_update_tag", v ?: NULL_SENTINEL)
 
+    /** 赞赏支持是否已经主动提示过一次（只提示一次，之后不再自动弹出） */
+    var donatePromptShown: Boolean
+        get() = getBooleanOr("donate_prompt_shown", false)
+        set(v) = put("donate_prompt_shown", v.toString())
+
     // ---------------------------------------------------------------- 提权
     /** 选中的 Root 管理器（RootManager.id；默认官方 KernelSU，随包唯一内置安装包） */
     var rootManager: Int

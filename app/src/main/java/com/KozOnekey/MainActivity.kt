@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.KozOnekey.components.LiquidGlassBottomBar
 import com.KozOnekey.components.LiquidGlassStatusBar
 import com.KozOnekey.components.OpenSourceCreditsDialog
+import com.KozOnekey.components.DonateDialog
 import com.KozOnekey.components.UpdateDialog
 import com.KozOnekey.components.WallpaperAdjustDialog
 import com.KozOnekey.effects.AmbientFluidBackground
@@ -128,6 +129,9 @@ import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sin
+
+/** 赞赏码主动提示的门槛：累计 5 次临时 Root 成功记录后，首次打开界面提示一次。 */
+private const val DONATE_PROMPT_MIN_OK = 5
 
 /**
  * =============================================================================
@@ -465,9 +469,10 @@ class MainActivity : ComponentActivity() {
             }
             var isCreditsDialogOpen by remember { mutableStateOf(false) }
             var isWallpaperStudioOpen by remember { mutableStateOf(false) }
+            var isDonateDialogOpen by remember { mutableStateOf(false) }
 
             val appAeroBlurRadius by animateFloatAsState(
-                targetValue = if (isCreditsDialogOpen || isWallpaperStudioOpen || isUpdateDialogOpen || selectedLogRecord != null || showClearRecordsConfirm || showBridgeSelectDialog || rootState.residueDialogVisible || rootState.showSoftRebootDialog || rootState.managerUpdateDialogVisible || rootState.managerDowngradeDialogVisible || rootState.versionPickerManager != null || rootState.pairingNotifDialogVisible || rootState.deletePairingDialogVisible) 36f else 0f,
+                targetValue = if (isCreditsDialogOpen || isWallpaperStudioOpen || isDonateDialogOpen || isUpdateDialogOpen || selectedLogRecord != null || showClearRecordsConfirm || showBridgeSelectDialog || rootState.residueDialogVisible || rootState.showSoftRebootDialog || rootState.managerUpdateDialogVisible || rootState.managerDowngradeDialogVisible || rootState.versionPickerManager != null || rootState.pairingNotifDialogVisible || rootState.deletePairingDialogVisible) 36f else 0f,
                 animationSpec = spring(
                     stiffness = Spring.StiffnessMediumLow,
                     dampingRatio = Spring.DampingRatioNoBouncy
@@ -486,7 +491,35 @@ class MainActivity : ComponentActivity() {
                 if (pagerState.currentPage != 3) {
                     isWallpaperStudioOpen = false
                     isCreditsDialogOpen = false
+                    isDonateDialogOpen = false
                 }
+            }
+
+            // ---------- 赞赏提示：累计 5 次临时 Root 成功后，首次打开界面主动弹一次 ----------
+            // 只主动弹一次：先落盘“已提示”再展示，进程被杀/强制停止也不会重复弹；
+            // 用户从设置里自己打开赞赏码不影响这个标记，二者互不干扰。
+            LaunchedEffect(Unit) {
+                if (prefs.donatePromptShown) return@LaunchedEffect
+                val okCount = withContext(Dispatchers.IO) {
+                    runCatching { RunStore.list(appContext).count { it.ok } }.getOrDefault(0)
+                }
+                if (okCount < DONATE_PROMPT_MIN_OK) return@LaunchedEffect
+                // 避开正在进行的提权 / 其它弹窗；最多等 20 秒，等不到就留到下次启动
+                var waited = 0L
+                while (waited < 20_000L) {
+                    val busy = rootState.running || isUpdateDialogOpen || isCreditsDialogOpen ||
+                        isWallpaperStudioOpen || selectedLogRecord != null || showClearRecordsConfirm ||
+                        showBridgeSelectDialog || rootState.residueDialogVisible ||
+                        rootState.showSoftRebootDialog || rootState.versionPickerManager != null ||
+                        rootState.pairingNotifDialogVisible || rootState.deletePairingDialogVisible
+                    if (!busy) break
+                    delay(500)
+                    waited += 500
+                }
+                if (waited >= 20_000L) return@LaunchedEffect
+                delay(1200)
+                withContext(Dispatchers.IO) { prefs.donatePromptShown = true }
+                isDonateDialogOpen = true
             }
 
             // 跨选项卡物理全景飞越导航控制器（越过中间每一个页面平滑飞掠，绝无跳帧）
@@ -767,6 +800,7 @@ class MainActivity : ComponentActivity() {
                                         onPredictiveBackToggle = { isPredictiveBackEnabled = it },
                                         onOpenCreditsDialog = { isCreditsDialogOpen = true },
                                         onCheckUpdate = { runUpdateCheck(manual = true) },
+                                        onOpenDonateDialog = { isDonateDialogOpen = true },
                                         isCurrentPage = (pagerState.currentPage == 3),
                                         isWallpaperStudioOpen = isWallpaperStudioOpen,
                                         onOpenWallpaperStudio = { isWallpaperStudioOpen = true }
@@ -885,6 +919,14 @@ class MainActivity : ComponentActivity() {
                                 showBanner(updateSkipDoneMsg)
                             },
                             onRetry = { runUpdateCheck(manual = true) },
+                            backdrop = contentBackdrop
+                        )
+
+                        // ---- 赞赏支持（同款玻璃弹窗，二维码白底卡片） ----
+                        DonateDialog(
+                            visible = isDonateDialogOpen,
+                            isDark = isDark,
+                            onDismiss = { isDonateDialogOpen = false },
                             backdrop = contentBackdrop
                         )
 
