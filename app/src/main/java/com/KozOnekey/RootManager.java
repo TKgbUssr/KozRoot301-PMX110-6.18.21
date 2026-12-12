@@ -93,7 +93,7 @@ public enum RootManager {
                 };
             case FINASU:
                 return new VersionEntry[]{
-                        new VersionEntry("v1.8.2", "FinaSU", "1.8 线 · 内置 APK", true)
+                        new VersionEntry("v2.0.2", "FinaSU", "2.0 线 · 内置 APK", true)
                 };
             case BAKASU:
                 return new VersionEntry[]{
@@ -144,6 +144,26 @@ public enum RootManager {
     /** 随包内置的管理器 APK；没有内置时返回 null */
     public String getManagerAsset(String version) {
         return bundledAsset;
+    }
+
+    /** 随包内置 APK 的 versionCode（用于判断设备上已装的版本是否落后；0 = 未知） */
+    public int getBundledVersionCode() {
+        switch (this) {
+            case KERNELSU:
+                return 32680;
+            case KERNELSU_NEXT:
+                return 33355;
+            case SUKISU_ULTRA:
+                return 35000;
+            case FINASU:
+                return 33394;
+            case BAKASU:
+                return 35171;
+            case YUKISU:
+                return 10745;
+            default:
+                return 0;
+        }
     }
 
     public boolean hasBundledManager() {

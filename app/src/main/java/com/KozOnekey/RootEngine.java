@@ -433,7 +433,10 @@ public final class RootEngine {
 
     private boolean ensureManagerInstalled() {
         String pkg = RootManager.installedPackage(this.ctx, this.manager, this.managerVersion);
-        if (pkg != null) {
+        int wantCode = this.manager.getBundledVersionCode();
+        int haveCode = pkg == null ? 0 : RootManager.installedVersionCode(this.ctx, pkg);
+        boolean needUpgrade = pkg != null && wantCode > 0 && haveCode > 0 && haveCode < wantCode;
+        if (pkg != null && !needUpgrade) {
             this.managerPkg = pkg;
             return true;
         }
@@ -443,7 +446,13 @@ public final class RootEngine {
             this.log("  \u8bf7\u5148\u4ece\u5b98\u65b9\u6e20\u9053\u5b89\u88c5\u7ba1\u7406\u5668\uff0c\u518d\u56de\u6765\u63d0\u6743\u3002");
             return false;
         }
-        this.log("\u672a\u68c0\u6d4b\u5230\u7ba1\u7406\u5668\uff0c\u51c6\u5907\u5b89\u88c5\u5185\u7f6e\u7684 " + this.manager.getTitleForVersion(this.managerVersion) + " ...");
+        if (needUpgrade) {
+            this.log("\u5df2\u5b89\u88c5 " + this.manager.getTitleForVersion(this.managerVersion)
+                    + "\uff08versionCode " + haveCode + "\uff09\uff0c\u4f4e\u4e8e\u5185\u7f6e\u7248\u672c "
+                    + wantCode + "\uff0c\u51c6\u5907\u5347\u7ea7 ...");
+        } else {
+            this.log("\u672a\u68c0\u6d4b\u5230\u7ba1\u7406\u5668\uff0c\u51c6\u5907\u5b89\u88c5\u5185\u7f6e\u7684 " + this.manager.getTitleForVersion(this.managerVersion) + " ...");
+        }
         long len = this.copyAsset(asset, "/data/local/tmp/cve99491/manager-install.apk");
         if (len <= 0L) {
             this.log("\u2717 \u5199\u5165\u7ba1\u7406\u5668\u5b89\u88c5\u5305\u5931\u8d25");
@@ -472,13 +481,23 @@ public final class RootEngine {
         while (System.currentTimeMillis() < deadline) {
             pkg = RootManager.installedPackage(this.ctx, this.manager, this.managerVersion);
             if (pkg != null) {
-                this.managerPkg = pkg;
-                return true;
+                int now = RootManager.installedVersionCode(this.ctx, pkg);
+                if (wantCode <= 0 || now <= 0 || now >= wantCode) {
+                    this.managerPkg = pkg;
+                    return true;
+                }
             }
             RootEngine.sleep(700L);
         }
         pkg = RootManager.installedPackage(this.ctx, this.manager, this.managerVersion);
-        if (pkg != null) {
+        int nowCode = pkg == null ? 0 : RootManager.installedVersionCode(this.ctx, pkg);
+        if (pkg != null && (wantCode <= 0 || nowCode <= 0 || nowCode >= wantCode)) {
+            this.managerPkg = pkg;
+            return true;
+        }
+        if (needUpgrade && pkg != null) {
+            /* 升级失败但旧版仍可用：继续用旧版，别让整次提权因为升级失败而失败。 */
+            this.log("\u26a0 \u7ba1\u7406\u5668\u5347\u7ea7\u672a\u751f\u6548\uff08\u4ecd\u662f versionCode " + nowCode + "\uff09\uff0c\u5148\u7528\u5df2\u5b89\u88c5\u7248\u672c\u7ee7\u7eed");
             this.managerPkg = pkg;
             return true;
         }
