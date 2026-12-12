@@ -236,6 +236,11 @@ class Prefs(context: Context) {
         get() = getLongOr("last_update_check_at", 0L)
         set(v) = put("last_update_check_at", v.toString())
 
+    /** 上次检查更新时的 versionCode；装上新版本后强制再查一次 */
+    var updateCheckVersionCode: Int
+        get() = getIntOr("update_check_version_code", -1)
+        set(v) = put("update_check_version_code", v.toString())
+
     /** 用户点过「不再提醒」的版本 tag；只跳过这一个版本的启动提醒 */
     var skippedUpdateTag: String?
         get() = getNullableStringOr("skipped_update_tag", null)

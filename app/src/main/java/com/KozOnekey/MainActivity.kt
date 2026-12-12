@@ -358,6 +358,7 @@ class MainActivity : ComponentActivity() {
                     updateChecking = false
                     updateResult = res
                     p.lastUpdateCheckAt = System.currentTimeMillis()
+                    p.updateCheckVersionCode = BuildConfig.VERSION_CODE
                     val rel = res.release
                     val fresh = res.ok && rel != null &&
                         UpdateChecker.isNewer(rel.tag, BuildConfig.VERSION_NAME)
@@ -373,12 +374,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(Unit) {
+            // 每次回到前台都尝试检查更新：5 分钟内不重复；刚装上新版本（versionCode 变了）
+            // 时立即查一次；提权运行中不打扰。
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                if (rootState.running) return@LifecycleEventEffect
                 val p = Prefs(appContext)
-                if (!p.updateCheckEnabled) return@LaunchedEffect
-                val interval = 12L * 60 * 60 * 1000
-                if (System.currentTimeMillis() - p.lastUpdateCheckAt < interval) return@LaunchedEffect
-                delay(1500)
+                if (!p.updateCheckEnabled) return@LifecycleEventEffect
+                val interval = 5L * 60 * 1000
+                val recent = System.currentTimeMillis() - p.lastUpdateCheckAt < interval
+                val versionChanged = p.updateCheckVersionCode != BuildConfig.VERSION_CODE
+                if (recent && !versionChanged) return@LifecycleEventEffect
                 runUpdateCheck(manual = false)
             }
 
