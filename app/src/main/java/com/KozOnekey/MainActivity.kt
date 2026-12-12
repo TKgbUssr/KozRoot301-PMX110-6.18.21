@@ -855,18 +855,6 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.align(Alignment.TopCenter)
                         )
 
-                        // 轻提示条：单实例、不堆叠、自动消失（替代原生 Toast）
-                        AnimatedVisibility(
-                            visible = bannerText != null,
-                            enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
-                            exit = fadeOut(),
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .navigationBarsPadding()
-                                .padding(bottom = 104.dp, start = 20.dp, end = 20.dp)
-                        ) {
-                            BannerView(text = bannerText ?: "", isDark = isDark)
-                        }
                         }
 
                         // 【最顶层弹窗图层 (Top-Level Modal Layer)】
@@ -1503,6 +1491,19 @@ class MainActivity : ComponentActivity() {
                                 .padding(bottom = 16.dp, start = 20.dp, end = 20.dp)
                         ) {
                             BannerView(text = logDialogBannerText, isDark = isDark)
+                        }
+
+                        // 主轻提示条：放在弹窗图层最上方，避免被下载/更新弹窗的 backdrop 虚化盖住
+                        AnimatedVisibility(
+                            visible = bannerText != null,
+                            enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+                            exit = fadeOut(),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .padding(bottom = 104.dp, start = 20.dp, end = 20.dp)
+                        ) {
+                            BannerView(text = bannerText ?: "", isDark = isDark)
                         }
                     }
                 }

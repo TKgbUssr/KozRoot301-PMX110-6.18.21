@@ -45,6 +45,18 @@ class KozApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // 兜底清理缓存里长期不用的大文件（安装器 APK 副本、分享临时文件），避免越堆越多
+        Thread({
+            try {
+                val cutoff = System.currentTimeMillis() - 24L * 3600_000L
+                for (name in arrayOf("install_apks", "shared_logs")) {
+                    java.io.File(cacheDir, name).listFiles()?.forEach { f ->
+                        if (f.lastModified() < cutoff) f.delete()
+                    }
+                }
+            } catch (_: Throwable) {
+            }
+        }, "koz-cache-cleanup").apply { isDaemon = true }.start()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
                 startedActivities.incrementAndGet()

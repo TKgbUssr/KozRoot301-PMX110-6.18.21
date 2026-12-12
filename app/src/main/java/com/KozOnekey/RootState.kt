@@ -547,10 +547,15 @@ class RootState(context: Context) {
         return try {
             val apkDir = java.io.File(ctx.cacheDir, "install_apks")
             apkDir.mkdirs()
-            val out = java.io.File(
-                apkDir,
-                "install-" + System.currentTimeMillis() + "-" + assetName.substringAfterLast('/')
-            )
+            // 固定文件名，避免每次安装都留一个几十 MB 的 APK；顺手清掉旧版遗留的时间戳文件
+            apkDir.listFiles()?.forEach { f ->
+                if (f.name != "manager-install.apk" &&
+                    System.currentTimeMillis() - f.lastModified() > 3_600_000L
+                ) {
+                    f.delete()
+                }
+            }
+            val out = java.io.File(apkDir, "manager-install.apk")
             ctx.assets.open(assetName).use { input ->
                 out.outputStream().use { output -> input.copyTo(output) }
             }
@@ -915,36 +920,51 @@ class RootState(context: Context) {
      * 使 Zygisk / LSPosed 等模块真正加载并保持临时 Root；若 ksud 缺失或跳过则安全回退 ctl.restart zygote。
      */
     fun softRebootBlocking(): String? {
-        val srBody =
-            "SR_LOG=/data/local/tmp/koz_soft_reboot.log; rm -f \"\$SR_LOG\" 2>/dev/null; " +
-                "chmod 755 /data/adb/ksud 2>/dev/null; USED_KSUD=0; " +
-                "if [ -x /data/adb/ksud ]; then " +
-                "timeout 45 /data/adb/ksud soft-reboot >\"\$SR_LOG\" 2>&1; KRC=\$?; " +
-                "if [ \$KRC -eq 0 ] && ! grep -q 'skip soft_reboot' \"\$SR_LOG\" 2>/dev/null; then USED_KSUD=1; fi; " +
-                "if [ \"\$USED_KSUD\" = \"0\" ]; then echo \"ksud soft-reboot rc=\$KRC -> full reboot fallback\" >>\"\$SR_LOG\" 2>/dev/null; fi; " +
-                "fi; " +
-                "if [ \"\$USED_KSUD\" = \"0\" ]; then " +
-                "sleep 10; /system/bin/reboot 2>/dev/null; " +
-                "fi"
-        val detachedCmd = "nohup sh -c 'sleep 0.5; $srBody' >/dev/null 2>&1 </dev/null &"
+        val srScript = "#! /system/bin/sh\n" +
+            "echo SRSTART >/data/local/tmp/koz_sr_marker.log\n" +
+            "SR_LOG=/data/local/tmp/koz_soft_reboot.log\n" +
+            "rm -f \"\$SR_LOG\" 2>/dev/null\n" +
+            "chmod 755 /data/adb/ksud 2>/dev/null\n" +
+            "USED_KSUD=0\n" +
+            "if [ -x /data/adb/ksud ]; then\n" +
+            "  timeout 45 /data/adb/ksud soft-reboot >\"\$SR_LOG\" 2>&1\n" +
+            "  KRC=\$?\n" +
+            "  if [ \$KRC -eq 0 ] && ! grep -q 'skip soft_reboot' \"\$SR_LOG\" 2>/dev/null; then USED_KSUD=1; fi\n" +
+            "  if [ \"\$USED_KSUD\" = \"0\" ]; then echo \"ksud soft-reboot rc=\$KRC -> full reboot fallback\" >>\"\$SR_LOG\" 2>/dev/null; fi\n" +
+            "fi\n" +
+            "if [ \"\$USED_KSUD\" = \"0\" ]; then sleep 10; /system/bin/reboot 2>/dev/null; fi\n"
+        val scriptPath = try {
+            java.io.File(ctx.cacheDir, "koz_sr.sh").apply { writeText(srScript) }.absolutePath
+        } catch (t: Throwable) {
+            return "无法写入软重启脚本: " + t.message
+        }
+        val marker = "/data/local/tmp/koz_sr_marker.log"
 
-        // 1. 优先通过应用直连 su（确认真正在 root 上下文再异步触发）
+        // 直接 su：同步执行脚本。部分管理器会在 su 客户端退出后回收后台子进程，
+        // 所以脚本不能后台化；它会阻塞到 ksud 完成（约 20~30 秒），随后框架重启、
+        // 本应用进程随之结束。
         if (execDirectSuIdOk()) {
             try {
-                val p = Runtime.getRuntime().exec(arrayOf("su", "-c", detachedCmd))
-                if (p.waitFor(4, java.util.concurrent.TimeUnit.SECONDS) && p.exitValue() == 0) {
-                    return null
-                }
-                runCatching { p.destroyForcibly() }
-            } catch (_: Throwable) {}
+                val p = Runtime.getRuntime().exec(arrayOf("su", "-M", "-c", "sh " + scriptPath))
+                val fin = p.waitFor(90, java.util.concurrent.TimeUnit.SECONDS)
+                if (!fin) runCatching { p.destroyForcibly() }
+                android.util.Log.i(
+                    "KozSoftReboot",
+                    "direct script finished=" + fin + " rc=" + (if (fin) p.exitValue() else -999)
+                )
+                if (fin && p.exitValue() == 0) return null
+            } catch (t: Throwable) {
+                android.util.Log.i("KozSoftReboot", "direct script threw " + t)
+            }
         }
 
-        // 2. Shell 通道：优先 su；若系统已由 ksud install 暴露 /system/bin/ksud，
-        //    也可以直接用 App 的动态管理器授权执行（不依赖 REPAIR worker）。
+        // Shell 通道：同样同步执行；没有 su 时再试 /system/bin/ksud。
         if (Shell.ready()) {
-            if (Shell.exec("su -c id 2>/dev/null").contains("uid=0")) {
-                Shell.exec("su -c " + Shell.shellQuote(detachedCmd))
-                return null
+            val idOut = Shell.exec("su -c id 2>/dev/null")
+            if (idOut.contains("uid=0")) {
+                Shell.exec("su -M -c " + Shell.shellQuote("sh " + scriptPath))
+                Thread.sleep(1500)
+                if (Shell.exec("cat $marker 2>/dev/null").contains("SRSTART")) return null
             }
             if (Shell.exec("test -x /system/bin/ksud && echo YES 2>/dev/null").contains("YES")) {
                 Shell.exec(
@@ -1762,11 +1782,23 @@ class RootState(context: Context) {
         if (expLogImported || !Shell.ready()) return
         expLogImported = true
         try {
-            var log = Shell.execTimeout("cat /sdcard/Download/KozRoot/last_exp.log 2>/dev/null", 30).trim()
+            val publicLog = "/sdcard/Download/KozRoot/last_exp.log"
+            val workLog = "/data/local/tmp/cve99491/last_exp.log"
+            var usedLog = publicLog
+            var log = Shell.execTimeout("cat $publicLog 2>/dev/null", 30).trim()
             if (log.isEmpty()) {
-                log = Shell.execTimeout("cat /data/local/tmp/cve99491/last_exp.log 2>/dev/null", 30).trim()
+                usedLog = workLog
+                log = Shell.execTimeout("cat $workLog 2>/dev/null", 30).trim()
             }
             if (log.isEmpty()) return
+            // 只有这次 exp 输出没有对应的运行记录（内核阶段中断、App 来不及落盘）才导入，
+            // 否则一次成功提权后会被重复记成一条失败。
+            val mtimeSec = Shell.execTimeout("stat -c %Y $usedLog 2>/dev/null", 10)
+                .trim().toLongOrNull() ?: 0L
+            val newest = RunStore.list(ctx).firstOrNull()
+            if (newest != null && mtimeSec > 0L && newest.file.lastModified() >= mtimeSec * 1000L) {
+                return
+            }
             val sig = log.length.toString() + "-" + log.hashCode()
             val sp = ctx.getSharedPreferences("kozroot_prefs", Context.MODE_PRIVATE)
             if (sp.getString("last_exp_import_sig", "") == sig) return

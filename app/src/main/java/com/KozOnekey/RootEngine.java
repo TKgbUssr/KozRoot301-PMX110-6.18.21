@@ -438,6 +438,7 @@ public final class RootEngine {
         boolean needUpgrade = pkg != null && wantCode > 0 && haveCode > 0 && haveCode < wantCode;
         if (pkg != null && !needUpgrade) {
             this.managerPkg = pkg;
+            this.cleanupInstallerApk();
             return true;
         }
         String asset = this.manager.getManagerAsset(this.managerVersion);
@@ -484,6 +485,7 @@ public final class RootEngine {
                 int now = RootManager.installedVersionCode(this.ctx, pkg);
                 if (wantCode <= 0 || now <= 0 || now >= wantCode) {
                     this.managerPkg = pkg;
+                    this.cleanupInstallerApk();
                     return true;
                 }
             }
@@ -493,16 +495,31 @@ public final class RootEngine {
         int nowCode = pkg == null ? 0 : RootManager.installedVersionCode(this.ctx, pkg);
         if (pkg != null && (wantCode <= 0 || nowCode <= 0 || nowCode >= wantCode)) {
             this.managerPkg = pkg;
+            this.cleanupInstallerApk();
             return true;
         }
         if (needUpgrade && pkg != null) {
             /* 升级失败但旧版仍可用：继续用旧版，别让整次提权因为升级失败而失败。 */
             this.log("\u26a0 \u7ba1\u7406\u5668\u5347\u7ea7\u672a\u751f\u6548\uff08\u4ecd\u662f versionCode " + nowCode + "\uff09\uff0c\u5148\u7528\u5df2\u5b89\u88c5\u7248\u672c\u7ee7\u7eed");
             this.managerPkg = pkg;
+            this.cleanupInstallerApk();
             return true;
         }
         this.log("\u2717 \u7b49\u5f85\u7ba1\u7406\u5668\u5b89\u88c5\u8d85\u65f6");
         return false;
+    }
+
+    /** 管理器装好后删掉 /data/local/tmp 里的安装包副本（FinaSU 等约 30MB）。 */
+    private void cleanupInstallerApk() {
+        Shell.execTimeout("rm -f /data/local/tmp/cve99491/manager-install.apk 2>/dev/null", 10);
+        /* 安装器缓存里的同一份 APK 也清掉，但只删 10 分钟前的，避免系统安装器还在读取。 */
+        try {
+            File cached = new File(this.ctx.getCacheDir(), "install_apks/manager-install.apk");
+            if (cached.exists() && System.currentTimeMillis() - cached.lastModified() > 600_000L) {
+                cached.delete();
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private boolean launchInstaller(String asset, String name) {

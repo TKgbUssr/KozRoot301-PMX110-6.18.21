@@ -336,6 +336,43 @@ object BuiltInAdbChannel {
         }
     }
 
+    /**
+     * adbd 的无线 TLS 端口是动态的，且框架软重启后 mDNS 可能不再广播该服务，
+     * 但 adbd 仍在监听。这里用 root/shell 查询监听端口，供 127.0.0.1 直连兜底。
+     */
+    private fun discoverAdbdTlsPort(context: Context): Int {
+        val cmds = listOf("ss -ltnp 2>/dev/null", "netstat -ltnp 2>/dev/null")
+        for (prefix in listOf(arrayOf("su", "-c"), arrayOf("sh", "-c"))) {
+            for (c in cmds) {
+                try {
+                    val p = Runtime.getRuntime().exec(prefix + c)
+                    if (!p.waitFor(2_500, TimeUnit.MILLISECONDS)) {
+                        runCatching { p.destroyForcibly() }
+                        continue
+                    }
+                    val out = p.inputStream.bufferedReader().readText()
+                    val port = parseAdbdPort(out)
+                    if (port in 1..65535) return port
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        return -1
+    }
+
+    private fun parseAdbdPort(out: String): Int {
+        val adbdLines = out.lineSequence().filter { it.contains("adbd", ignoreCase = true) }.toList()
+        if (adbdLines.isEmpty()) return -1
+        // 优先取监听在 *: / 0.0.0.0: 上的无线 TLS 端口，其次取第一条。
+        val ordered = adbdLines.filter { it.contains(" *:") || it.contains("0.0.0.0:") } + adbdLines
+        for (line in ordered) {
+            val m = Regex(""":(\d{2,5})\b""").find(line) ?: continue
+            val port = m.groupValues[1].toIntOrNull() ?: continue
+            if (port in 1..65535) return port
+        }
+        return -1
+    }
+
     fun openWirelessDebuggingSettings(context: Context): Boolean {
         val devIntent = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -504,6 +541,22 @@ object BuiltInAdbChannel {
                 notifyListeners()
                 Shell.notifyStateChanged()
                 grantSelfPermissionsIfNeeded(app, "127.0.0.1", tcpPort)
+                return ConnectResult(ConnectOutcome.CONNECTED)
+            }
+
+            // adbd's wireless TLS port is dynamic. After a framework soft reboot the
+            // framework may not re-announce it over mDNS, but adbd keeps listening.
+            // Query the listening port via root/shell and connect through loopback.
+            val adbdPort = discoverAdbdTlsPort(app)
+            if (adbdPort in 1..65535 && adbdPort != tcpPort &&
+                probeEndpoint(app, "127.0.0.1", adbdPort) == ProbeStatus.OK
+            ) {
+                connectedHost = "127.0.0.1"
+                connectedPort = adbdPort
+                connectionState = ConnectionState.CONNECTED
+                notifyListeners()
+                Shell.notifyStateChanged()
+                grantSelfPermissionsIfNeeded(app, "127.0.0.1", adbdPort)
                 return ConnectResult(ConnectOutcome.CONNECTED)
             }
 
