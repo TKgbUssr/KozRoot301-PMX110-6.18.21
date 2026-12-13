@@ -24,6 +24,30 @@ int koz_ksu_kmi(char *out, size_t cap) {
     return 0;
 }
 
+/* "6.18.21-android17-5-g..." -> "android17-6.18-kg5" (KMI generation). */
+int koz_ksu_kmi_gen(char *out, size_t cap) {
+    struct utsname u;
+    const char *and, *q;
+    int andv = 0, maj = 0, min = 0, gen = 0;
+
+    if (uname(&u) != 0)
+        return -1;
+    and = strstr(u.release, "-android");
+    if (!and)
+        return -1;
+    andv = atoi(and + 8);
+    q = strchr(and + 8, '-');
+    if (q)
+        gen = atoi(q + 1);
+    if (sscanf(u.release, "%d.%d", &maj, &min) != 2 || maj <= 0 || andv <= 0)
+        return -1;
+    if (gen > 0)
+        snprintf(out, cap, "android%d-%d.%d-kg%d", andv, maj, min, gen);
+    else
+        snprintf(out, cap, "android%d-%d.%d", andv, maj, min);
+    return 0;
+}
+
 /* pm path <pkg> -> .../base.apk; the native libs sit next to it in
  * <dir>/lib/arm64/. */
 static int koz_ksu_apk_dir(const char *manager, char *dir, size_t dcap,

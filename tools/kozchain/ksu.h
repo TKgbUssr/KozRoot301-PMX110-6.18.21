@@ -6,6 +6,9 @@
 #define KOZ_KSU_MANAGER "me.weishu.kernelsu"
 
 int koz_ksu_kmi(char *out, size_t cap);
+/* Generation-qualified KMI: "android17-6.18-kg5" on kernels whose banner
+ * carries "-android17-5-".  Newer managers only ship those names. */
+int koz_ksu_kmi_gen(char *out, size_t cap);
 int koz_ksu_locate(const char *manager, char *lib, size_t lcap);
 
 /* Resolve the manager that actually owns a usable libksud: `want` first,

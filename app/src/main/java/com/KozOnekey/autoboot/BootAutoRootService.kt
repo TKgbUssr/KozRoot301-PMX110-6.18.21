@@ -277,15 +277,30 @@ class BootAutoRootService : Service() {
                 return
             }
 
-            // 防重启循环：如果上次运行留下 .inprogress（exp/内内核阶段 panic、
-            // 被 watchdog 重启或进程被杀），本次开机不再自动提权，并停用开关。
+            // 防重启循环：上次运行没正常结束（exp/内核阶段 panic、被 watchdog
+            // 重启或进程被杀）时计入“连续中断”。只中断一次就继续本次自动提权
+            // （换一个 boot 重新试）；连续两次才停用开关，并在下次打开 App 时
+            // 弹窗提示（带背景虚化，复用设置里的玻璃弹窗）。
+            val bootIdNow = prefs.currentKernelBootId()
             if (RunStore.hasInProgress(this) || hasStaleAutoArmed()) {
-                Log.w(TAG, "Previous root run did not finish; disabling boot auto-root to avoid a reboot loop.")
-                prefs.autoRootOnBoot = false
-                BootDirectPrefs.setAutoRootEnabled(this, false)
-                postFailureNotification(loc(R.string.autoboot_fail_previous_crash), retryable = false)
-                stopSelfAndKillAfterFlush(1000L)
-                return
+                if (prefs.autoRootInterruptBoot != bootIdNow) {
+                    prefs.autoRootInterruptBoot = bootIdNow
+                    prefs.autoRootInterruptCount = prefs.autoRootInterruptCount + 1
+                }
+                val streak = prefs.autoRootInterruptCount
+                Log.w(TAG, "Previous root run did not finish (streak=$streak).")
+                // 先把上次没写盘完的运行记录恢复成失败记录，避免和新记录重复
+                RunStore.recoverInterrupted(this)
+                if (streak >= 2) {
+                    prefs.autoRootOnBoot = false
+                    BootDirectPrefs.setAutoRootEnabled(this, false)
+                    prefs.autoRootGuardTripped = true
+                    prefs.autoRootGuardNoticeShown = false
+                    postFailureNotification(loc(R.string.autoboot_fail_previous_crash), retryable = false)
+                    stopSelfAndKillAfterFlush(1000L)
+                    return
+                }
+                // streak == 1：保留开关，继续走下面的自动提权流程
             }
 
             updateProgress(loc(R.string.autoboot_step_connecting_adb), 5, indeterminate = true, force = true)

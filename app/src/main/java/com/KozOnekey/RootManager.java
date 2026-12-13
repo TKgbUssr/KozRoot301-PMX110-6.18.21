@@ -93,7 +93,7 @@ public enum RootManager {
                 };
             case FINASU:
                 return new VersionEntry[]{
-                        new VersionEntry("v2.0.2", "FinaSU", "2.0 线 · 内置 APK", true)
+                        new VersionEntry("v2.0.4", "FinaSU", "2.0 线 · 内置 APK", true)
                 };
             case BAKASU:
                 return new VersionEntry[]{
@@ -156,7 +156,7 @@ public enum RootManager {
             case SUKISU_ULTRA:
                 return 35000;
             case FINASU:
-                return 33394;
+                return 33426;
             case BAKASU:
                 return 35171;
             case YUKISU:

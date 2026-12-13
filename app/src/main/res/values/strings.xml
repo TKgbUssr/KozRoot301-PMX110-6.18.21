@@ -105,7 +105,12 @@
     <string name="autoboot_fail_adb_disabled">无线调试未开启且缺少自动授权，请手动启用后重试</string>
     <string name="autoboot_fail_engine_busy">提权引擎正在运行，已跳过重复触发</string>
     <string name="autoboot_fail_no_wifi">未检测到 Wi-Fi 连接，无法启动内置无线调试</string>
-    <string name="autoboot_fail_previous_crash">上次提权在内核阶段中断，已停用开机自动提权以避免重启循环；请手动确认后再开启。</string>
+    <string name="autoboot_fail_previous_crash">连续两次提权未正常完成，已停用开机自动提权以避免重启循环；请确认后再开启。</string>
+    <string name="autoboot_guard_dialog_title">开机自动提权已停用</string>
+    <string name="autoboot_guard_dialog_sub">连续两次提权未正常完成</string>
+    <string name="autoboot_guard_dialog_content">最近连续两次提权没有正常结束（崩溃或被重启中断）。为避免反复重启，已自动关闭开机自动提权。确认设备稳定后可以重新启用。</string>
+    <string name="autoboot_guard_btn_later">知道了</string>
+    <string name="autoboot_guard_btn_reenable">重新启用</string>
     <string name="autoboot_fail_root_fmt">自动提权失败（用时 %d 秒），点击进入应用查看运行日志</string>
     <string name="autoboot_fail_title">开机自动提权未完成</string>
     <string name="autoboot_notif_title">KozRoot 开机自动提权</string>

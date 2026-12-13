@@ -271,6 +271,13 @@ class MainActivity : ComponentActivity() {
             }
             var bannerText by remember { mutableStateOf<String?>(null) }
             var bannerTick by remember { mutableIntStateOf(0) }
+            // “自动停用”弹窗要等首帧内容画进 backdrop 再显示，否则冷启动时
+            // 玻璃卡片取不到背景样本，会变成透明/无虚化。
+            var guardDialogUiReady by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                delay(700L)
+                guardDialogUiReady = true
+            }
             var logDialogBannerVisible by remember { mutableStateOf(false) }
             var logDialogBannerText by remember { mutableStateOf("") }
             var logDialogBannerTick by remember { mutableIntStateOf(0) }
@@ -477,7 +484,7 @@ class MainActivity : ComponentActivity() {
             var isDonateDialogOpen by remember { mutableStateOf(false) }
 
             val appAeroBlurRadius by animateFloatAsState(
-                targetValue = if (isCreditsDialogOpen || isWallpaperStudioOpen || isDonateDialogOpen || isUpdateDialogOpen || selectedLogRecord != null || showClearRecordsConfirm || showBridgeSelectDialog || rootState.residueDialogVisible || rootState.showSoftRebootDialog || rootState.managerUpdateDialogVisible || rootState.managerDowngradeDialogVisible || rootState.versionPickerManager != null || rootState.pairingNotifDialogVisible || rootState.deletePairingDialogVisible) 36f else 0f,
+                targetValue = if (isCreditsDialogOpen || isWallpaperStudioOpen || isDonateDialogOpen || isUpdateDialogOpen || selectedLogRecord != null || showClearRecordsConfirm || showBridgeSelectDialog || rootState.residueDialogVisible || rootState.showSoftRebootDialog || rootState.managerUpdateDialogVisible || rootState.managerDowngradeDialogVisible || rootState.versionPickerManager != null || rootState.pairingNotifDialogVisible || rootState.deletePairingDialogVisible || rootState.autoRootGuardDialogVisible) 36f else 0f,
                 animationSpec = spring(
                     stiffness = Spring.StiffnessMediumLow,
                     dampingRatio = Spring.DampingRatioNoBouncy
@@ -516,7 +523,8 @@ class MainActivity : ComponentActivity() {
                         isWallpaperStudioOpen || selectedLogRecord != null || showClearRecordsConfirm ||
                         showBridgeSelectDialog || rootState.residueDialogVisible ||
                         rootState.showSoftRebootDialog || rootState.versionPickerManager != null ||
-                        rootState.pairingNotifDialogVisible || rootState.deletePairingDialogVisible
+                        rootState.pairingNotifDialogVisible || rootState.deletePairingDialogVisible ||
+                        rootState.autoRootGuardDialogVisible
                     if (!busy) break
                     delay(500)
                     waited += 500
@@ -1467,6 +1475,34 @@ class MainActivity : ComponentActivity() {
                                             rootState.clearBuiltInPairing()
                                         }
                                     )
+                                }
+                            }
+                        }
+
+                        // ---- 连续两次提权中断后自动停用开机自动提权的提示（同款玻璃弹窗 + backdrop 虚化） ----
+                        GlassDialog(
+                            visible = rootState.autoRootGuardDialogVisible && guardDialogUiReady,
+                            isDark = isDark,
+                            icon = Icons.Rounded.WarningAmber,
+                            iconTint = Color(0xFFF59E0B),
+                            title = stringResource(R.string.autoboot_guard_dialog_title),
+                            subtitle = stringResource(R.string.autoboot_guard_dialog_sub),
+                            onDismiss = { rootState.dismissAutoRootGuardDialog(false) },
+                            backdrop = contentBackdrop
+                        ) {
+                            Text(
+                                text = stringResource(R.string.autoboot_guard_dialog_content),
+                                color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569),
+                                fontSize = 13.5.sp,
+                                lineHeight = 20.sp
+                            )
+                            Spacer(modifier = Modifier.height(18.dp))
+                            GlassDialogActionRow {
+                                GlassDialogActionButton(stringResource(R.string.autoboot_guard_btn_later), isDark) {
+                                    rootState.dismissAutoRootGuardDialog(false)
+                                }
+                                GlassDialogActionButton(stringResource(R.string.autoboot_guard_btn_reenable), isDark) {
+                                    rootState.dismissAutoRootGuardDialog(true)
                                 }
                             }
                         }

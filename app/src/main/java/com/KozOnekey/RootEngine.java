@@ -618,7 +618,7 @@ public final class RootEngine {
             if (!res.isEmpty() && !"no".equals(res)) {
                 return res;
             }
-            RootEngine.sleep(500L);
+            RootEngine.sleep(250L);
         }
         return "";
     }
@@ -634,7 +634,7 @@ public final class RootEngine {
             if (res.contains("uid=0")) {
                 return true;
             }
-            RootEngine.sleep(1200L);
+            RootEngine.sleep(300L);
         }
         return false;
     }

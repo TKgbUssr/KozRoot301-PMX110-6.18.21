@@ -220,6 +220,26 @@ class Prefs(context: Context) {
         get() = getBooleanOr("auto_root_follow_selected", true)
         set(v) = put("auto_root_follow_selected", v.toString())
 
+    /** 连续未正常完成的提权次数（成功一次清零；连续两次会停用开机自动提权） */
+    var autoRootInterruptCount: Int
+        get() = getIntOr("auto_root_interrupt_count", 0)
+        set(v) = put("auto_root_interrupt_count", v.toString())
+
+    /** 已经计入中断次数的那次开机 boot_id，保证同一个 boot 只计一次 */
+    var autoRootInterruptBoot: String?
+        get() = getNullableStringOr("auto_root_interrupt_boot", null)
+        set(v) = put("auto_root_interrupt_boot", v ?: NULL_SENTINEL)
+
+    /** 连续两次中断后已自动停用开机自动提权（等待用户确认后重新开启） */
+    var autoRootGuardTripped: Boolean
+        get() = getBooleanOr("auto_root_guard_tripped", false)
+        set(v) = put("auto_root_guard_tripped", v.toString())
+
+    /** 自动停用后的提示弹窗是否已经展示过 */
+    var autoRootGuardNoticeShown: Boolean
+        get() = getBooleanOr("auto_root_guard_notice_shown", true)
+        set(v) = put("auto_root_guard_notice_shown", v.toString())
+
     /** OPPO 流体云 / Android 16+ 实时活动（Live Updates）通知开关 */
     var liveActivityEnabled: Boolean
         get() = getBooleanOr("live_activity_enabled", true)

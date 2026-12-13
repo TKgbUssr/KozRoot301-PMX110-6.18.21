@@ -202,6 +202,9 @@ class RootState(context: Context) {
         private set
     var autoRootOnBoot by mutableStateOf(prefs.autoRootOnBoot)
         private set
+    /** 连续两次提权中断后自动停用了开机自动提权，首次打开 App 时提示 */
+    var autoRootGuardDialogVisible by mutableStateOf(false)
+        private set
     var autoRootFollowSelected by mutableStateOf(prefs.autoRootFollowSelected)
         private set
     var autoRootManagerId by mutableIntStateOf(
@@ -303,7 +306,15 @@ class RootState(context: Context) {
             return
         }
         autoRootOnBoot = enabled
-        Prefs(ctx).autoRootOnBoot = enabled
+        val p = Prefs(ctx)
+        p.autoRootOnBoot = enabled
+        if (enabled) {
+            // 用户重新启用：清掉连续中断计数与“已自动停用”标记
+            p.autoRootInterruptCount = 0
+            p.autoRootGuardTripped = false
+            p.autoRootGuardNoticeShown = true
+            autoRootGuardDialogVisible = false
+        }
         if (enabled && autoRootFollowSelected) {
             updateAutoRootTarget(selectedManager, getVersionFor(selectedManager))
         }
@@ -311,6 +322,13 @@ class RootState(context: Context) {
         uiMessage = getLocalizedString(
             if (enabled) R.string.adv_toast_autoboot_on else R.string.adv_toast_autoboot_off
         )
+    }
+
+    /** 关闭“已自动停用开机自动提权”提示；reenable=true 时顺便重新打开开关 */
+    fun dismissAutoRootGuardDialog(reenable: Boolean) {
+        Prefs(ctx).autoRootGuardNoticeShown = true
+        autoRootGuardDialogVisible = false
+        if (reenable) updateAutoRootOnBoot(true)
     }
 
     fun updateAutoRootFollowSelected(enabled: Boolean) {
@@ -1253,6 +1271,10 @@ class RootState(context: Context) {
         if (RunStore.recoverInterrupted(ctx) > 0) {
             recordsVersion = 1
         }
+        // 连续两次中断后自动关掉了开机自动提权：首次打开 App 时告知用户
+        if (prefs.autoRootGuardTripped && !prefs.autoRootGuardNoticeShown) {
+            autoRootGuardDialogVisible = true
+        }
         // 上次运行被划掉/进程被杀时，手动流体云会永远停在“处理中”。新进程
         // 启动时没有在跑就先清掉，避免通知栏留一条永远不结束的胶囊。
         if (!running) LiveCloudNotifier.cancelManualRootLive(ctx)
@@ -1402,6 +1424,12 @@ class RootState(context: Context) {
             recordsVersion++
             if (ok) {
                 uiMessage = getLocalizedString(R.string.root_status_success)
+                // 提权成功一次即清零“连续中断”计数
+                runCatching {
+                    val p = Prefs(ctx)
+                    p.autoRootInterruptCount = 0
+                    p.autoRootGuardTripped = false
+                }
                 Thread {
                     val se = try {
                         Shell.exec("getenforce").trim()
