@@ -52,7 +52,7 @@ koz_defuse 链路，也**不随包分发**任何内核模块（ko）、ksud 或 
 
 | 文件 | 包名 | 版本 | 上游 | 许可证 |
 |---|---|---|---|---|
-| `manager-ksu.apk` | `me.weishu.kernelsu` | v3.3.1 (32680) | https://github.com/tiann/KernelSU | GPL-2.0 |
+| `manager-ksu.apk` | `me.weishu.kernelsu` | v3.3.2 (32767) | https://github.com/tiann/KernelSU | GPL-2.0 |
 | `manager-ksunext.apk` | `com.rifsxd.ksunext` | v3.4.2 (33355) | https://github.com/KernelSU-Next/KernelSU-Next | GPL-3.0 |
 | `manager-sukisu-nova.apk` | `com.sukisu.nova` | v3.0.0 (35000) | https://github.com/SukiSU-Nova/SukiSU-Nova | GPL-3.0 |
 | `manager-fina.apk` | `me.yuki.fina` | v2.0.2 (33394) | https://github.com/LyraVoid/FinaSU | GPL-2.0 |

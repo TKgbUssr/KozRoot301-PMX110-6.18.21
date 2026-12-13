@@ -84,7 +84,7 @@ public enum RootManager {
         switch (this) {
             case KERNELSU:
                 return new VersionEntry[]{
-                        new VersionEntry("v3.3.1", "KernelSU", "官方版 · 内置 APK", true)
+                        new VersionEntry("v3.3.2", "KernelSU", "官方版 · 内置 APK", true)
                 };
             case SUKISU_ULTRA:
                 return new VersionEntry[]{
@@ -150,7 +150,7 @@ public enum RootManager {
     public int getBundledVersionCode() {
         switch (this) {
             case KERNELSU:
-                return 32680;
+                return 32767;
             case KERNELSU_NEXT:
                 return 33355;
             case SUKISU_ULTRA:
