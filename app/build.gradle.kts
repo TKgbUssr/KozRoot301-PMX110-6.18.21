@@ -26,8 +26,8 @@ android {
         applicationId = "com.koz301"
         minSdk = 29
         targetSdk = 36
-        versionCode = 87
-        versionName = "0.1.5d82"
+        versionCode = 88
+        versionName = "0.1.5d83"
             }
 
     buildFeatures {
